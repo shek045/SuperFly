@@ -1,0 +1,124 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+generator client {
+  provider = "prisma-client-js"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+// Enums
+enum LeadStatus {
+  NEW
+  CONTACTED
+  QUALIFIED
+  CONVERTED
+  ARCHIVED
+}
+
+enum Budget {
+  BUDGET
+  MID_RANGE
+  LUXURY
+}
+
+enum PaymentStatus {
+  PENDING
+  PAID
+  FAILED
+  REFUNDED
+}
+
+// Core models
+model Lead {
+  id              String      @id @default(cuid())
+  createdAt       DateTime    @default(now())
+  updatedAt       DateTime    @updatedAt
+  name            String
+  email           String
+  phone           String?
+  country         String?
+  tripStart       DateTime?
+  tripEnd         DateTime?
+  partySize       Int?
+  budget          Budget?
+  interests       Json?
+  notes           String?
+  source          String?
+  marketingOptIn  Boolean     @default(false)
+  status          LeadStatus  @default(NEW)
+
+  itineraries     Itinerary[]
+  payments        Payment[]
+}
+
+model Itinerary {
+  id           String        @id @default(cuid())
+  createdAt    DateTime      @default(now())
+  updatedAt    DateTime      @updatedAt
+  title        String
+  numDays      Int
+  startDate    DateTime?
+  endDate      DateTime?
+  partySize    Int?
+  budget       Budget?
+  preferences  Json?
+  aiModel      String?
+  prompt       String?
+
+  leadId       String?
+  lead         Lead?         @relation(fields: [leadId], references: [id], onDelete: SetNull)
+
+  days         ItineraryDay[]
+  payments     Payment[]
+}
+
+model ItineraryDay {
+  id           String     @id @default(cuid())
+  dayNumber    Int
+  date         DateTime?
+  city         String?
+  summary      String?
+  activities   Json?
+  accommodation String?
+  meals        String?
+  transport    String?
+
+  itineraryId  String
+  itinerary    Itinerary  @relation(fields: [itineraryId], references: [id], onDelete: Cascade)
+
+  @@unique([itineraryId, dayNumber])
+}
+
+model Payment {
+  id                    String         @id @default(cuid())
+  createdAt             DateTime       @default(now())
+  updatedAt             DateTime       @updatedAt
+  amount                Int
+  currency              String         @default("usd")
+  status                PaymentStatus  @default(PENDING)
+  stripeSessionId       String?        @unique
+  stripePaymentIntentId String?
+
+  leadId       String?
+  itineraryId  String?
+  lead         Lead?         @relation(fields: [leadId], references: [id], onDelete: SetNull)
+  itinerary    Itinerary?    @relation(fields: [itineraryId], references: [id], onDelete: SetNull)
+}
+
+model DestinationGuide {
+  id         String   @id @default(cuid())
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+  slug       String   @unique
+  name       String
+  city       String?
+  tags       String?
+  content    String   // markdown or rich text
+  heroImage  String?
+  published  Boolean  @default(true)
+}
